@@ -286,3 +286,36 @@ Migrated work laptops keep Secure Boot **on**. The design:
   does not redistribute vendor trees.
 - Not a laptop deployment tool: imaging, enrolment, and user-data
   migration are separate concerns that *consume* Qernel artefacts.
+
+## 10. Mesa expectation checklist — standing audit expectations
+
+Adopted from the Mesa study (§3.2, candidate #6 in §5) by the
+Owner 2026-12-03 12:28 PT (class (a) adopt as-is, configuration not
+code — no Mesa artefact enters Qernel's tree); the fourth line was
+added by the Owner's ruling 2026-12-03 12:36 PT. The merge-audit
+(§4.2) carries these lines as standing expectations; a Qernel
+configuration that violates one fails the audit on that line.
+
+1. **The DRM/dma-buf/userspace contract stays in.** DRM/KMS core,
+   dma-buf, and sync_file are required by every Mesa driver and by
+   GBM/EGL/Wayland compositors. No Qernel fragment trims DRM on
+   "compute-only" grounds: doing so breaks the desktop on the same
+   host and every Mesa path with it.
+2. **The nouveau-blacklist audit line.** Enabling nouveau on a
+   fleet GPU host is a conflict, not an option: a nouveau bind
+   silently removes the GPU from CUDA and from nvdriver's test
+   surface. Module-blacklisting discipline is an audit item — a
+   nouveau bind on a fleet GPU host fails the audit by name.
+3. **The Nova toolchain note — do not pin the Rust toolchain window
+   shut.** Nova, the in-kernel Rust NVIDIA driver (DESIGN.md §2.2),
+   is being built as nouveau's successor; whether a Qernel kernel
+   could carry Nova later is decided by Qernel's Rust toolchain
+   pinning (`CONFIG_RUST`, the per-release rustc/bindgen window).
+   No action now; the window is not to be accidentally pinned shut.
+4. **The non-NVIDIA host graphics stack of record.** On a future
+   non-NVIDIA fleet host (the named case: an Intel-iGPU work
+   laptop), ANV + iris + Mesa EGL/GBM is the graphics stack of
+   record, and Qernel's laptop fragment should say so explicitly.
+   (STUDY.md §3.2's fourth bullet; added to this checklist by the
+   Owner's ruling 2026-12-03 12:36 PT, completing candidate #6
+   against its source.)
