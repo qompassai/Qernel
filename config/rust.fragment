@@ -1,0 +1,15 @@
+# Qernel Rust fragment — Rust for Linux (DESIGN.md §6).
+# Merged LAST, and only on targets whose pinned toolchain falls in
+# the kernel's supported rustc/bindgen window; outside the window the
+# build refuses (Documentation/rust/quick-start.rst of the kernel
+# tree states the window per release).
+
+# Rust support itself.
+CONFIG_RUST=y
+
+# The in-tree Rust sample drivers, as modules: a known-good Rust
+# kernel build (minimal + print samples) must exist before any
+# estate-authored Rust module is attempted.
+CONFIG_SAMPLES=y
+CONFIG_SAMPLE_RUST_MINIMAL=m
+CONFIG_SAMPLE_RUST_PRINT=m

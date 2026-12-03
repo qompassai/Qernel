@@ -1,0 +1,14 @@
+# Qernel fleet fragment — Qompass AI / NTRanch fleet hosts.
+# Hosts that run GPU compute, virtual machines, and containers, and
+# are administered over serial/SSH consoles.
+
+# The fleet root filesystem is btrfs; built in, so the boot story
+# never depends on initramfs module plumbing for the root device.
+CONFIG_BTRFS_FS=y
+
+# Fleet hosts are hypervisors: KVM built in for both vendors, so
+# device assignment and VM hosting do not depend on module load
+# order or a module that failed to load unnoticed.
+CONFIG_KVM=y
+CONFIG_KVM_INTEL=y
+CONFIG_KVM_AMD=y

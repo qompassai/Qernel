@@ -1,0 +1,29 @@
+# Qernel CUDA-compute fragment — be a good host for NVIDIA's modules.
+# Qernel ships no NVIDIA code (DESIGN.md §5); this fragment is the
+# kernel side of the contract: the open kernel modules (default) or
+# proprietary modules (pre-Turing exception) build and run against a
+# kernel configured like this, and CUDA/PTX + Mojo/MAX user space sits
+# on top.
+
+# nouveau cannot serve CUDA and must not bind the GPU on a compute
+# target. (The modprobe blacklist lives in the target's deployment
+# layer; excluding it here makes the intent unambiguous.)
+# CONFIG_DRM_NOUVEAU is not set
+
+# GPU passthrough on fleet hosts: VFIO built in, not modular, so a
+# host's device-assignment story does not depend on module load order.
+CONFIG_VFIO=y
+CONFIG_VFIO_PCI=y
+
+# IOMMU: lazy invalidation is the throughput choice for GPU hosts
+# with heavy DMA churn. (Laptops that merge this fragment via
+# laptop-gpu accept the same trade; it is a fleet-wide determination,
+# recorded in DESIGN.md §5.)
+CONFIG_IOMMU_DEFAULT_DMA_LAZY=y
+
+# Transparent huge pages always-on for compute targets: large tensor
+# and dataset mappings benefit, and compute hosts do not pay the
+# latency-sensitive-desktop cost that makes madvise the general
+# default.
+CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS=y
+# CONFIG_TRANSPARENT_HUGEPAGE_MADVISE is not set

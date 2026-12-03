@@ -1,0 +1,16 @@
+# Qernel laptop fragment — migration laptops (NixOS / Mint).
+# Deltas for machines that run on battery, sleep often, and must be
+# boring: hardware works, Secure Boot stays on, updates are routine.
+# This fragment grows ONLY from the laptop hardware matrix
+# (ROADMAP Phase 1) — no speculative per-vendor symbols.
+
+# Power: let the machine autosleep when idle, and default kernel
+# workqueues to their power-efficient placement. Migration laptops
+# live or die by idle behaviour, not peak behaviour.
+CONFIG_PM_AUTOSLEEP=y
+CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
+
+# Platform: EFI variable filesystem available as a module — the
+# Secure Boot / MOK tooling on migrated laptops (mokutil, efibootmgr)
+# works through it (DESIGN.md §8).
+CONFIG_EFIVAR_FS=m

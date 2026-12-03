@@ -1,0 +1,38 @@
+# Qernel base fragment — identity and estate-wide defaults.
+# Merged onto the architecture defconfig for EVERY target (DESIGN.md §4).
+# Every line carries its reason; a symbol defconfig already sets
+# correctly is not restated here.
+
+# Identity: every Qernel kernel names itself in `uname -r`.
+CONFIG_LOCALVERSION="-qernel"
+# CONFIG_LOCALVERSION_AUTO is not set
+
+# Auditability: the running kernel's exact config is recoverable from
+# /proc/config.gz on every target — the first question in any kernel
+# incident is "what is actually running".
+CONFIG_IKCONFIG=y
+CONFIG_IKCONFIG_PROC=y
+
+# Module signatures (DESIGN.md §8): modules are signed at build time.
+# Verification is warn-not-force during the migration era, so an
+# unsigned module is a loud log event, not a bricked laptop.
+CONFIG_MODULE_SIG=y
+# CONFIG_MODULE_SIG_FORCE is not set
+CONFIG_MODULE_SIG_ALL=y
+
+# Scheduling: dynamic preemption lets one build serve interactive
+# laptops and throughput fleet hosts; the runtime default model is
+# chosen per target at boot, not at build time.
+CONFIG_PREEMPT_DYNAMIC=y
+
+# Memory: zswap (zstd) in front of swap on every target class —
+# laptops are RAM-tight; on fleet hosts it is a shock absorber under
+# bursty compute loads. zram available as a module for swap-on-ram
+# laptop configurations.
+CONFIG_ZSWAP=y
+CONFIG_ZRAM=m
+
+# CPU frequency: schedutil is the governor that tracks the scheduler's
+# own utilisation signal — the right default for both battery life and
+# bursty compile/compute loads.
+CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y

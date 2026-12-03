@@ -1,0 +1,48 @@
+# Qernel — Roadmap
+
+## Phase 0 — Founding (2026-12-03, this repository)
+
+- [x] Landscape census and base determination (upstream stable +
+  fragments) — `DESIGN.md`
+- [x] Fragment architecture with merge + audit tooling
+- [x] Base fragment populated; first build smoke in QEMU
+- [x] NVIDIA strategy: open modules default, per-target pinning
+
+## Phase 1 — Targets become real
+
+- [ ] **Laptop hardware matrix**: enumerate the actual migration
+  laptops (vendor, model, Wi-Fi/BT, GPU, TPM, Secure Boot state) and
+  grow `laptop.fragment` only from that evidence.
+- [ ] **Per-target fragment completion**: `cuda-compute`, `laptop`,
+  and `fleet` fragments validated per target (merge + audit + QEMU
+  boot each), not just in the founding smoke combination.
+- [ ] **Mint .deb packaging lane**: `bindeb-pkg` artefacts built in a
+  pinned builder, installed in a disposable Mint VM, NVIDIA DKMS +
+  MOK flow exercised end to end.
+- [ ] **NixOS validation**: flake kernel package built and booted in
+  a NixOS VM; `hardware.nvidia` closure against the Qernel kernel
+  verified.
+- [ ] **Longterm track decision**: 6.18 longterm vs 7.3 stable as
+  the work-laptop default, decided from the hardware matrix.
+
+## Phase 2 — Estate modules
+
+- [ ] **Rust proving module**: `qernel-telemetry` character device
+  per `DESIGN.md` §6 — build gates, admission battery, fleet trial.
+- [ ] Rust fragment promoted from `dev` to a fleet option once the
+  proving module has run a full release cycle.
+- [ ] Module signing in force mode evaluated per deployment class
+  (`DESIGN.md` §8).
+
+## Phase 3 — Operations
+
+- [ ] MOK rotation and revocation procedures (required before the
+  first work-laptop deployment).
+- [ ] Driver-battery findings intake: the estate's NVIDIA driver
+  use-case battery (separate commission) reports into `DESIGN.md`
+  §5 as a dated amendment.
+- [ ] Nova driver watch: per-release note in the cadence review;
+  CUDA-on-Nova re-evaluated each stable series.
+- [ ] Update automation: point-release detection, fragment re-merge,
+  audit, QEMU smoke — proposed as a scheduled job, human-approved
+  landings only.

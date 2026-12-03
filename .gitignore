@@ -1,0 +1,7 @@
+# Build artefacts — Qernel repositories carry sources of truth only.
+out/
+*.tar.xz
+*.deb
+.config
+result
+result-*

@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# qernel-config — merge Qernel config fragments onto the architecture
+# defconfig and audit the result (DESIGN.md §4.2).
+#
+# Usage:
+#   qernel-config KERNEL_SRC OUT_CONFIG FRAGMENT [FRAGMENT...]
+#
+# The audit is the point: every symbol a fragment requests is checked
+# against the final .config. Any symbol that did not take — unknown
+# symbol, unmet dependency, value overridden by a later choice — is
+# reported by name and the tool exits non-zero. Failing closed here
+# is what keeps a Qernel config honest across upstream point releases.
+#
+# Usable by hand (this command) and from the Nix flake / CI with
+# identical semantics.
+set -euo pipefail
+
+if [ "$#" -lt 3 ]; then
+    echo "usage: qernel-config KERNEL_SRC OUT_CONFIG FRAGMENT [FRAGMENT...]" >&2
+    exit 2
+fi
+
+KSRC=$1; OUT=$2; shift 2
+FRAGMENTS=("$@")
+
+[ -d "$KSRC/scripts/kconfig" ] || { echo "qernel-config: $KSRC is not a kernel source tree" >&2; exit 2; }
+for f in "${FRAGMENTS[@]}"; do
+    [ -f "$f" ] || { echo "qernel-config: fragment not found: $f" >&2; exit 2; }
+done
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+# Start from the architecture defconfig, merge fragments in order,
+# then let kconfig resolve the result.
+make -C "$KSRC" O="$WORK" defconfig >/dev/null
+"$KSRC/scripts/kconfig/merge_config.sh" -m -O "$WORK" "$WORK/.config" "${FRAGMENTS[@]}" >/dev/null
+make -C "$KSRC" O="$WORK" olddefconfig >/dev/null
+
+mkdir -p "$(dirname "$OUT")"
+cp "$WORK/.config" "$OUT"
+
+# --- Audit ---------------------------------------------------------------
+# Parse each fragment line into (symbol, expectation) and check the
+# final .config. Expectation is the literal value (y, m, n-via-not-set,
+# a quoted string, or a number).
+fail=0
+check_symbol() {
+    local sym=$1 want=$2 got
+    if [ "$want" = "not set" ]; then
+        if grep -q "^${sym}=" "$OUT"; then
+            echo "AUDIT FAIL: $sym requested not-set but final config sets it: $(grep "^${sym}=" "$OUT")" >&2
+            fail=1
+        fi
+        return
+    fi
+    if ! got=$(grep "^${sym}=" "$OUT"); then
+        echo "AUDIT FAIL: $sym requested =$want but is absent/not-set in final config" >&2
+        fail=1
+        return
+    fi
+    if [ "$got" != "${sym}=${want}" ]; then
+        echo "AUDIT FAIL: $sym requested =$want but final config has $got" >&2
+        fail=1
+    fi
+}
+
+for f in "${FRAGMENTS[@]}"; do
+    while IFS= read -r line; do
+        case "$line" in
+            CONFIG_*=*)
+                sym=${line%%=*}; want=${line#*=}
+                check_symbol "$sym" "$want" ;;
+            "# CONFIG_"*" is not set")
+                sym=$(printf '%s' "$line" | sed -e 's/^# //' -e 's/ is not set$//')
+                check_symbol "$sym" "not set" ;;
+        esac
+    done < "$f"
+done
+
+if [ "$fail" -ne 0 ]; then
+    echo "qernel-config: audit FAILED — $OUT does not match its fragments" >&2
+    exit 1
+fi
+echo "qernel-config: OK — $OUT matches all fragment requests"
