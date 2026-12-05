@@ -26,7 +26,7 @@ layer over the upstream kernel:
 | Target | Fragments | For |
 |---|---|---|
 | `fleet` | base + cuda-compute + fleet | GPU compute hosts |
-| `laptop` | base + laptop | migrated work laptops |
+| `lapto`` | base + laptop | migrated work laptops |
 | `laptop-gpu` | base + laptop + cuda-compute | GPU laptops |
 | `dev` | base + fleet + rust | module development |
 
@@ -61,6 +61,8 @@ flake.nix  Nix build of record (kernel packages per target)
 
 ## License
 
-GPL-2.0-only, matching the kernel it configures. See `LICENSE`.
-Kernel configuration fragments and build tooling in this repository
-are original work released under the same terms.
+Apache-2.0. See `LICENSE`. Kernel configuration fragments and build
+tooling in this repository are original work released under those
+terms. This relicensing (from GPL-2.0-only, 2026-12-05) is
+prospective: it governs the code from that commit forward and does
+not change the terms under which earlier versions were distributed.
