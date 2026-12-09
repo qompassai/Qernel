@@ -25,5 +25,9 @@ CONFIG_IOMMU_DEFAULT_DMA_LAZY=y
 # and dataset mappings benefit, and compute hosts do not pay the
 # latency-sensitive-desktop cost that makes madvise the general
 # default.
+# The parent support symbol itself: without it the choice below
+# does not exist and the audit fails by name (found at the 7.3.8
+# re-merge, Lane 0, 2026-12-09).
+CONFIG_TRANSPARENT_HUGEPAGE=y
 CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS=y
 # CONFIG_TRANSPARENT_HUGEPAGE_MADVISE is not set

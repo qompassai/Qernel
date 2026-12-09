@@ -141,7 +141,11 @@ adopted individually, by name, in a `patches/` directory with its
 provenance recorded — patches are admitted one at a time, never by
 wholesale tree adoption.
 
-**Base version at founding: linux 7.3.7 (stable).** The work-laptop
+**Base version at founding: linux 7.3.7 (stable).**
+
+*Point-release note (2026-12-09, ruling A-1): the pin moves to
+linux **7.3.8** (stable, 2026-12-06) per the section 7 cadence;
+flake.nix carries the version and hash together.* The work-laptop
 track may pin the 6.18 longterm series instead once the laptop
 hardware matrix exists (see ROADMAP); the fragment architecture is
 identical for both, and the choice is per-target, not per-project.

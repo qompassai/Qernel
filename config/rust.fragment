@@ -11,5 +11,10 @@ CONFIG_RUST=y
 # kernel build (minimal + print samples) must exist before any
 # estate-authored Rust module is attempted.
 CONFIG_SAMPLES=y
+# The Rust samples gate: in 7.3.8 every SAMPLE_RUST_* symbol sits
+# under this menuconfig; without it they are invisible and the
+# audit fails by name (found at the 7.3.8 re-merge, Lane 0,
+# 2026-12-09).
+CONFIG_SAMPLES_RUST=y
 CONFIG_SAMPLE_RUST_MINIMAL=m
 CONFIG_SAMPLE_RUST_PRINT=m

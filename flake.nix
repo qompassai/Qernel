@@ -12,10 +12,10 @@
 
       # Pinned upstream kernel (DESIGN.md §3). Bump = version + hash
       # together, followed by fragment re-merge + audit + QEMU smoke.
-      kernelVersion = "7.3.7";
+      kernelVersion = "7.3.8";
       kernelSrc = pkgs.fetchurl {
         url = "mirror://kernel/linux/kernel/v${nixpkgs.lib.versions.major kernelVersion}.x/linux-${kernelVersion}.tar.xz";
-        sha256 = "c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d";
+        sha256 = "92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec";
       };
 
       # Fragment sets per target (DESIGN.md §4). Order matters:
@@ -35,12 +35,24 @@
       mergedConfig = target: fragments:
         pkgs.runCommand "qernel-${target}.config"
           {
-            nativeBuildInputs = with pkgs; [ gnumake gcc flex bison perl python3 ];
+            # The Rust toolchain is present for every target: kconfig
+            # evaluates CONFIG_RUST's availability check while merging
+            # (scripts/rust_is_available.sh), so a rust-bearing
+            # fragment set cannot audit green without it.
+            nativeBuildInputs = with pkgs; [
+              bash gnumake gcc flex bison perl python3
+              rustc rust-bindgen llvmPackages_23.clang-unwrapped llvmPackages_23.libclang
+            ];
+            LIBCLANG_PATH = "${pkgs.llvmPackages_23.libclang.lib}/lib";
+            RUST_LIB_SRC = "${pkgs.rustPlatform.rustLibSrc}";
           } ''
           cp -r ${kernelSrc} src.tar.xz
           mkdir src && tar -xf src.tar.xz -C src --strip-components=1
           chmod -R u+w src
-          ${self}/tools/qernel-config src $out \
+          # Invoked through bash explicitly: the tool's
+          # /usr/bin/env shebang has no interpreter to find
+          # inside the build sandbox.
+          ${pkgs.bash}/bin/bash ${self}/tools/qernel-config src $out \
             ${nixpkgs.lib.concatMapStringsSep " " (f: "${self}/config/${f}.fragment") fragments}
         '';
 
@@ -66,5 +78,65 @@
             nixpkgs.lib.nameValuePair target (kernelPackage target fragments))
           targets)
         // { default = kernelPackage "fleet" targets.fleet; };
+
+      # The toolchain of record for Qernel work (Owner steering
+      # 2026-12-09: bindgen and every other build tool come from this
+      # flake, never from ad-hoc installs on a fleet host). Versions
+      # are pinned by flake.lock's nixpkgs; the kernel's own floors
+      # for 7.3.y (scripts/min-tool-version.sh: rustc >= 1.85.0,
+      # bindgen >= 0.71.1, LLVM >= 17.0.1) are checked by
+      # `make rustavailable` inside this shell.
+      devShells.${system}.default = pkgs.mkShell {
+        packages = with pkgs; [
+          # C / LLVM build path (dev target builds LLVM=1). The
+          # compiler is the UNWRAPPED clang of the llvmPackages_23
+          # set: nixpkgs' cc-wrapper clang cannot take the kernel's
+          # --target / -Werror flags (proven at Lane 0's first build
+          # attempt), and 23.1.5 is the set bindgen's libclang
+          # already matches, so compiler and libclang stay aligned.
+          llvmPackages_23.clang-unwrapped
+          llvmPackages_23.lld
+          llvmPackages_23.llvm
+          gnumake
+          gcc
+          flex
+          bison
+          perl
+          python3
+          bc
+          pahole
+          openssl
+          elfutils
+          pkg-config
+          xz
+          cpio
+          gawk
+          diffutils
+          gnugrep
+          gnused
+          findutils
+          # Rust toolchain: rustc + bindgen (with libclang for bindgen).
+          rustc
+          rust-bindgen
+          llvmPackages_23.libclang
+          # QEMU boot smoke.
+          qemu
+        ];
+
+        # bindgen locates libclang through this variable.
+        LIBCLANG_PATH = "${pkgs.llvmPackages_23.libclang.lib}/lib";
+
+        # The kernel availability script
+        # (scripts/rust_is_available.sh) looks for the Rust
+        # library source under the rustc sysroot; nixpkgs
+        # provides it as a separate derivation, pointed to here.
+        RUST_LIB_SRC = "${pkgs.rustPlatform.rustLibSrc}";
+
+        # The boot smoke's initramfs shell. Deliberately NOT a
+        # shell package: busybox applets on PATH shadow the GNU
+        # tools the kernel build expects (awk/diff), so the
+        # binary is referenced by path only.
+        QERNEL_BUSYBOX = "${pkgs.pkgsStatic.busybox}/bin/busybox";
+      };
     };
 }

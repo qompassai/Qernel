@@ -78,6 +78,37 @@ for f in "${FRAGMENTS[@]}"; do
     done < "$f"
 done
 
+
+# --- Standing audit expectations -------------------------------------------
+# Expectations that hold on every merge of a named fragment, independent
+# of the fragment's own lines: if a future fragment edit silently drops
+# one of these choices, the audit still fails by name (DESIGN.md section 10
+# checklist pattern; ruling A-6, 2026-12-09, for the cuda-compute
+# choices Mojo/MAX user space depends on (DESIGN.md section 2.4).
+expect_request() {
+    # $1 = fragment file, $2 = symbol. A standing expectation binds
+    # twice: the fragment must still declare the request (this check),
+    # and the request must take in the final config (check_symbol).
+    # The declaration check is the one that bites on a silent drop:
+    # both symbols below are also upstream choice defaults, so the
+    # final config alone cannot tell an estate choice from an
+    # inherited default.
+    if ! grep -q "^$2=y" "$1"; then
+        echo "AUDIT FAIL: standing expectation: $1 no longer requests $2=y (A-6)" >&2
+        fail=1
+    fi
+    check_symbol "$2" "y"
+}
+
+for f in "${FRAGMENTS[@]}"; do
+    case "$(basename "$f")" in
+        cuda-compute.fragment)
+            expect_request "$f" "CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS"
+            expect_request "$f" "CONFIG_IOMMU_DEFAULT_DMA_LAZY"
+            ;;
+    esac
+done
+
 if [ "$fail" -ne 0 ]; then
     echo "qernel-config: audit FAILED — $OUT does not match its fragments" >&2
     exit 1
