@@ -133,6 +133,16 @@
           # Rust toolchain: rustc + bindgen (with libclang for bindgen).
           rustc
           rust-bindgen
+          # Lane 1's build gates (PLAN.md Lane 1 gate 1) run
+          # CLIPPY=1 and a rustfmt check on the module. Without
+          # these packages the shell resolves clippy-driver and
+          # rustfmt from the HOST's /usr/bin - a different rustc
+          # vintage than the shell's pinned rustc, and clippy is
+          # a rustc driver, so the pair must come from the same
+          # nixpkgs pin as rustc itself (Owner steering
+          # 2026-12-09: the flake provides anything else needed).
+          clippy
+          rustfmt
           llvmPackages_23.libclang
           # QEMU boot smoke.
           qemu
