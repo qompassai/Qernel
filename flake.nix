@@ -158,6 +158,30 @@
         # and are untouched.
         HOSTLDFLAGS = "-Wl,--dynamic-linker=${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
         KBUILD_HOSTLDFLAGS = "-Wl,--dynamic-linker=${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
+
+        # Bindgen unused-argument demotion (diagnosis 2026-12-09/10,
+        # RECORD.md "Gate bindgen failure - reproduction-first
+        # diagnosis"). rust/Makefile's CONFIG_CC_IS_CLANG branch
+        # hands bindgen the full c_flags unfiltered, including
+        # -nostdinc plus the -Werror and
+        # -Werror=unused-command-line-argument the kernel itself
+        # sets. bindgen drives libclang in a parse-only job; that
+        # job reports -nostdinc's -nostdlibinc component as an
+        # unused command-line argument (a warning-class
+        # diagnostic, emitted even for a trivial header), the
+        # -Werror flags promote it to an error, and bindgen
+        # treats any error-severity diagnostic as fatal - all
+        # three bindgen targets failed at the gate. A real compile
+        # job consumes -nostdinc silently (proven in the
+        # diagnosis), so the diagnostic is spurious for the parse
+        # job only. KCFLAGS is kbuild's documented user-append
+        # channel into KBUILD_CFLAGS, hence into c_flags and the
+        # bindgen invocation; demoting this one diagnostic class
+        # there lets the parse succeed, and the generated
+        # bindings are byte-identical to the flag-removed control
+        # (diagnosis E1==E3). The warning still prints wherever
+        # the diagnostic genuinely fires in a compile job.
+        KCFLAGS = "-Wno-unused-command-line-argument";
       };
     };
 }
