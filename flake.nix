@@ -137,6 +137,27 @@
         # tools the kernel build expects (awk/diff), so the
         # binary is referenced by path only.
         QERNEL_BUSYBOX = "${pkgs.pkgsStatic.busybox}/bin/busybox";
+
+        # Host-tool dynamic linker (diagnosis 2026-12-09, RECORD.md
+        # "Lane 0 gate segfault - reproduction-first diagnosis").
+        # This shell's clang is UNWRAPPED: nothing injects
+        # --dynamic-linker into link lines (nixpkgs' cc-wrapper
+        # normally does), and LLD - unlike GNU ld - supplies no
+        # default, so every dynamically-linked host executable the
+        # shell links with lld came out with no PT_INTERP segment
+        # and segfaulted at its first GOT/PLT call (fixdep,
+        # make Error 139 at the Lane 0 gate). Supply the shell's
+        # glibc loader to HOST links only. The kernel Makefile
+        # composes KBUILD_HOSTLDFLAGS from HOSTLDFLAGS
+        # (KBUILD_HOSTLDFLAGS := $(HOST_LFS_LDFLAGS)
+        # $(HOSTLDFLAGS); a makefile assignment overrides an
+        # environment variable of the same name), so HOSTLDFLAGS
+        # is the conduit; KBUILD_HOSTLDFLAGS is set as well for
+        # any direct reader of the environment. Freestanding
+        # target links (vmlinux, modules) take neither variable
+        # and are untouched.
+        HOSTLDFLAGS = "-Wl,--dynamic-linker=${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
+        KBUILD_HOSTLDFLAGS = "-Wl,--dynamic-linker=${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
       };
     };
 }
