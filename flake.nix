@@ -18,6 +18,14 @@
         sha256 = "92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec";
       };
 
+      # Library directories of the packages the dev shell's host
+      # tools link against (census of record at the 2026-12-10
+      # gate: objtool, extract-cert, sign-file). Consumed by the
+      # dev shell's HOSTLDFLAGS RUNPATH cure below.
+      hostToolLibPath = nixpkgs.lib.makeLibraryPath (with pkgs; [
+        glibc openssl elfutils xxhash zlib zstd binutils-unwrapped
+      ]);
+
       # Fragment sets per target (DESIGN.md §4). Order matters:
       # base first, rust last.
       targets = {
@@ -107,6 +115,13 @@
           pahole
           openssl
           elfutils
+          # Library packages host tools link against but the
+          # shell did not ship (objtool: xxhash, zstd) — without
+          # them the feature probes and links fell back to the
+          # host's /usr/include and /usr/lib (diagnosis
+          # 2026-12-10, RECORD.md host-tool library search path).
+          xxhash
+          zstd
           pkg-config
           xz
           cpio
@@ -156,8 +171,33 @@
         # any direct reader of the environment. Freestanding
         # target links (vmlinux, modules) take neither variable
         # and are untouched.
-        HOSTLDFLAGS = "-Wl,--dynamic-linker=${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
-        KBUILD_HOSTLDFLAGS = "-Wl,--dynamic-linker=${pkgs.glibc}/lib/ld-linux-x86-64.so.2";
+        #
+        # The -Wl,-rpath half of the value below is the
+        # library-search-path cure (diagnosis 2026-12-10,
+        # RECORD.md "Diagnosis + cure - Qernel host-tool library
+        # search path"). The PT_INTERP this cure supplies names
+        # the nix glibc loader, and that loader - unlike the
+        # host's - searches neither /usr/lib nor the host
+        # ld.so.cache: only the binary's RUNPATH, LD_LIBRARY_PATH
+        # (empty in this shell), and its own lib dir. Link-time
+        # resolution succeeds regardless (pkg-config -L for the
+        # libraries the shell ships; the linker's host fallback
+        # paths for the rest), so host tools build cleanly and
+        # then fail to START when kbuild runs them (make Error
+        # 127): objtool (libxxhash.so.0, libsframe.so.3,
+        # libz.so.1, libzstd.so.1), extract-cert and sign-file
+        # (libcrypto.so.3) - every one present in the store.
+        # Baking the store library directories of the full
+        # host-tool library census (hostToolLibPath) into every
+        # host link's RUNPATH closes the runtime side in the
+        # binaries themselves; supplying the same directories
+        # via LD_LIBRARY_PATH makes the failing tools run (the
+        # diagnosis's predictive test), but an environment
+        # variable is exactly what a build system is free to
+        # scrub, so the durable form is the RUNPATH. Host links
+        # only, same conduit as the dynamic linker above.
+        HOSTLDFLAGS = "-Wl,--dynamic-linker=${pkgs.glibc}/lib/ld-linux-x86-64.so.2 -Wl,-rpath,${hostToolLibPath}";
+        KBUILD_HOSTLDFLAGS = "-Wl,--dynamic-linker=${pkgs.glibc}/lib/ld-linux-x86-64.so.2 -Wl,-rpath,${hostToolLibPath}";
 
         # Bindgen unused-argument demotion (diagnosis 2026-12-09/10,
         # RECORD.md "Gate bindgen failure - reproduction-first
