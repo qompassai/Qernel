@@ -33,6 +33,18 @@
   proving module has run a full release cycle.
 - [ ] Module signing in force mode evaluated per deployment class
   (`DESIGN.md` §8).
+- [ ] **Lane 2 — GPU kernels crate**: cuda-oxide kernels in-repo
+  per `PLAN.md` Lane 2 — rig + first kernel, then the finishing-op
+  set; PTX manifest + content gates + launch validation; parity
+  vs the incumbent ffmpeg finishing ops.
+- [ ] **Lane 3 — sched_ext evaluation**: evidence production
+  against the pre-registered adoption bar (`PLAN.md` Lane 3); the
+  fragment change lands only on that evidence.
+- [ ] **Lane 4 — Mojo device-code set**: the Mojo workload set as
+  user-space device code per `PLAN.md` Lane 4.
+- [ ] **Lane 5 — rose kernels**: evidence-gated placeholder per
+  `PLAN.md` Lane 5; no work commissioned until its evidence gate
+  opens.
 
 ## Phase 3 — Operations
 
