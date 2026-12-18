@@ -29,6 +29,11 @@
 
 - [ ] **Rust proving module**: `qernel-telemetry` character device
   per `DESIGN.md` §6 — build gates, admission battery, fleet trial.
+- [ ] **kTLS module enablement**: `CONFIG_TLS=m` per `DESIGN.md`
+  §11 — gated on the pinned kernel reaching the CVE-2026-145930
+  fixed point release for its series (7.3.9 on the 7.3 track; the
+  founding pin 7.3.7 is inside the affected range). The fragment
+  line and its two audit expectations land with that pin bump.
 - [ ] Rust fragment promoted from `dev` to a fleet option once the
   proving module has run a full release cycle.
 - [ ] Module signing in force mode evaluated per deployment class

@@ -319,3 +319,143 @@ configuration that violates one fails the audit on that line.
    (STUDY.md §3.2's fourth bullet; added to this checklist by the
    Owner's ruling 2026-12-03 12:36 PT, completing candidate #6
    against its source.)
+
+## 11. Kernel TLS (kTLS) — loadable-module spec
+
+*Added 2026-12-18 by Owner commission, as a dated amendment in this
+file's own convention. This section is a spec: it states what Qernel
+requires before any fragment carries kTLS. The fragment line itself
+lands only when the gating requirement of §11.3(3) is met, by the
+pin-bump procedure of §7.*
+
+### 11.1 Upstream facts (primary sources)
+
+- The defining document is the Kconfig entry itself, upstream
+  `net/tls/Kconfig`:
+
+  ```
+  config TLS
+      tristate "Transport Layer Security support"
+      depends on INET
+      select CRYPTO
+      select CRYPTO_AES
+      select CRYPTO_GCM
+      select STREAM_PARSER
+      select NET_SOCK_MSG
+      default n
+      help
+          Enable kernel support for TLS protocol. This allows symmetric
+          encryption handling of the TLS protocol to be done in-kernel.
+          If unsure, say N.
+  ```
+
+  Setting it pulls in the crypto core, AES and GCM, the stream
+  parser, and the socket-message layer, on top of INET. Upstream's
+  own default is `n`; the `=m` seen on general-purpose distributions
+  is a distro choice, not the kernel's default configuration.
+- The same file holds two sub-options, `TLS_DEVICE` ("Transport
+  Layer Security HW offload") and `TLS_TOE` ("Transport Layer
+  Security TCP stack bypass"), both `bool`, both `default n`.
+  Upstream's help for `TLS_TOE` states it is "incompatible with the
+  Linux networking stack semantics."
+- **Module shape.** `TLS` is a tristate: at `=m` it builds one
+  loadable module, `tls.ko`, from `net/tls/`. The two sub-options
+  are not modules of their own — as bools they fold their objects
+  into the same `tls` module. The module loads on demand: when a
+  process attaches the TLS upper-layer protocol (ULP) to an
+  established TCP socket and installs the cryptographic state, the
+  kernel requests the module if it is not already loaded. Kernel
+  documentation: `Documentation/networking/tls.rst` (the user-facing
+  interface) and "Kernel TLS offload" at `docs.kernel.org`
+  (operation modes — software crypto, packet-based NIC offload, full
+  TCP offload — and the device callbacks).
+- Qernel carries no TLS code of its own (§9). What Qernel specifies
+  is the *posture* of the upstream module: whether it exists on a
+  target, in what form, and under what admission conditions.
+
+### 11.2 Security record — CVE-2026-145930 ("Dirty Wrap")
+
+Cited in full, because this CVE is the reason the spec exists in
+this form:
+
+- **The flaw.** A stale scatter-gather copy cursor in the software
+  TLS path, `net/tls/tls_sw.c`, lets an unprivileged local user
+  write into page-cache pages of read-only files — the public
+  exploit rewrites a setuid binary's pages in memory for local
+  root — and provides a container-escape path on hosts where the
+  `tls` module is loaded. CVSS 7.8. (kernel.org CNA, via the NVD
+  record for CVE-2026-145930.)
+- **Range and cure.** Introduced by commit `d829e9c4112b`
+  ("tls: convert to generic sk_msg interface", v4.20); fixed by
+  commit `80a141905909` ("tls: set the copy cursor before cloning
+  plaintext"). Fixed stable releases of 2026-12-14: 6.1.195,
+  6.6.165, 6.12.122, 6.18.68, **7.3.9**. The 5.4/5.10/5.15 branches
+  received no upstream fix.
+- **Estate verification (firsthand, 2026-12-18).** The estate's two
+  running kernels were checked against this record (verification
+  note: `dirty-wrap-cve-2026-145930-verification-20261218.md`,
+  estate records): the fleet host runs 7.3.9 — exactly the first
+  fixed 7.3.y release — and is **not affected** (its `tls` module
+  present at `=m`, not loaded); the second machine's kernel is in
+  the vulnerable version range but has `# CONFIG_TLS is not set`,
+  so the vulnerable code is absent from the running kernel
+  entirely — **affected by version, not reachable in fact**. The
+  second verdict is a property of that kernel image, not of its
+  version line, and lapses if the image changes.
+
+### 11.3 Determinations
+
+1. **Module boundary: `CONFIG_TLS=m`, never `=y`, on targets that
+   carry kTLS.** Built-in kTLS puts the software TLS path in every
+   boot of every target whether or not anything uses it; the module
+   form keeps the code present-but-dormant — it enters a running
+   kernel only when a process attaches the TLS ULP. A target with
+   no TLS-terminating workload omits the symbol entirely rather
+   than carrying it at `=y`.
+2. **Sub-options stay off.** `CONFIG_TLS_TOE` is not set on any
+   target, without exception by amendment short of a new design:
+   upstream itself marks the TOE path incompatible with the
+   networking stack's semantics. `CONFIG_TLS_DEVICE` (NIC offload)
+   is not set at this time: offload moves the record path —
+   including the cursor discipline of §11.3(4) — into device
+   firmware the estate cannot audit, and no estate workload has
+   presented an offload requirement. Either change is a dated
+   amendment to this section, on evidence.
+3. **Pin floor (gating).** kTLS is admissible only on a pinned
+   kernel at or past the fixed point release for its series
+   (§11.2): 7.3.9, 6.18.68, 6.12.122, 6.6.165, or 6.1.195. **The
+   founding pin, 7.3.7 (§3, `flake.nix`), does not meet this
+   floor** — it sits inside the affected range. No fragment carries
+   `CONFIG_TLS` until the pin is bumped past the floor by the §7
+   procedure (version + hash together, fragment re-merge, audit,
+   QEMU smoke); security releases jump the queue (§7), and this
+   floor is the standing example of why.
+4. **The Dirty Wrap invariant (testable).** *No copy path operating
+   on a scatter-gather list may write through a cursor into a page
+   the source mapping holds read-only; cursor state is established
+   by the operation that uses it, never inherited stale from a
+   prior operation.* The CVE is this invariant violated upstream:
+   the cursor survived from an earlier operation and the clone
+   wrote through it into read-only page-cache pages. For the
+   upstream module, Qernel enforces the invariant by admission —
+   the pin floor of §11.3(3) admits only code in which the named
+   fix is present. For any future estate-authored module that
+   performs scatter-gather copies, the invariant is a release
+   gate with a named test: clone a plaintext buffer after cursor
+   movement and assert the source pages are byte-identical.
+5. **Config surface.** When the gate of §11.3(3) opens, the surface
+   is one line in `config/base.fragment`, with its reason stated
+   per §4.1: `CONFIG_TLS=m` — kTLS is a general transport
+   capability, not a target-class feature, so it belongs to the
+   base every target merges. The merge-audit (§4.2) gains two
+   standing expectations, in the manner of §10: (a) on any target
+   whose fragment set carries the line, `CONFIG_TLS` must resolve
+   to exactly `m` — a resolution to `y`, or a silent drop, fails
+   the audit by name; (b) the pinned kernel version must satisfy
+   the §11.3(3) floor — a pin below the floor with the fragment
+   line present fails the audit by name.
+6. **Signing and load posture.** `tls.ko` is a module like any
+   other under §8: signed with the deployment-class MOK, subject to
+   the same warn-not-force verification. Nothing in Qernel loads
+   it: no unit, modprobe rule, or boot path names `tls`; loading
+   happens only on ULP attach by a process that asks (§11.1).
